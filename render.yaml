@@ -3,11 +3,13 @@ services:
     name: kr-supplement-verify-api
     runtime: docker
     dockerfilePath: ./Dockerfile
-    # Singapore is the closest Render region to Korea. Whether data.go.kr accepts requests
-    # from this region could not be verified; test after the first deploy.
-    region: singapore
-    # "starter" avoids free-tier cold starts, which would hurt RapidAPI response times.
-    plan: starter
+    # Oregon matches the other InventorINTP services on this Render account. data.go.kr is
+    # reachable from it (verified with live calls after the first deploy).
+    region: oregon
+    # Free plan: no monthly cost, but the instance spins down when idle and the first request
+    # afterwards takes ~50s (RapidAPI shows that request as slow, not failed). Starter
+    # ($7/month) removes the cold start; that is a spending decision, not a code change.
+    plan: free
     healthCheckPath: /health
     autoDeploy: true
     envVars:
@@ -17,4 +19,4 @@ services:
       - key: RAPIDAPI_PROXY_SECRET
         sync: false
       - key: UPSTREAM_TIMEOUT_SECONDS
-        value: "10"
+        value: "30"
