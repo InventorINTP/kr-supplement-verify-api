@@ -1,0 +1,343 @@
+openapi: 3.0.3
+info:
+  title: Korea Supplement Verify API
+  version: 1.0.0
+  description: |
+    Verify Korean dietary supplement products (건강기능식품) against the Korean Ministry of Food and
+    Drug Safety (식품의약품안전처) registry of 46,807 registered products.
+
+    **What you can do**
+
+    * `GET /v1/kr/supplements/search` — find products by product name (제품명) or manufacturer
+      (업체명). Both are substring matches. With `detail=true` every match comes back with its full
+      registered record.
+    * `GET /v1/kr/supplements/{report_no}` — verify one product manufacturing report number
+      (품목제조관리번호). Exact match; a number that is not registered returns 404.
+
+    **What a record contains** — report number, product name, manufacturer, registration date,
+    appearance (성상), intake method (섭취방법), intake precautions (섭취 시 주의사항), main
+    functionality claim (주된 기능성), standards and specifications (기준 및 규격), shelf life and
+    storage method.
+
+    **Field names are English; the values are the Korean text exactly as registered**, so a
+    functionality claim can be matched against a label or a listing without re-translation.
+    `registered_date` is returned as the 8-digit `YYYYMMDD` the registry uses.
+
+    **Typical uses** — checking whether a supplement sold on a cross-border marketplace is actually
+    registered in Korea, enriching a product catalog with the official functionality claim, checking
+    intake precautions before listing, and supplier or brand due diligence.
+
+    **Data currency** — read live from the MFDS open API on every request; nothing is cached or
+    pre-scraped. Registry data only: this is not medical advice and does not certify a product's
+    safety.
+servers:
+  - url: https://kr-supplement-verify-api.onrender.com
+    description: Production
+tags:
+  - name: supplements
+    description: Korean health functional food (dietary supplement) registry records
+  - name: meta
+    description: Service metadata
+paths:
+  /v1/kr/supplements/search:
+    get:
+      tags:
+        - supplements
+      summary: Search Korean health functional food products
+      description: |
+        Find registered products by product name (제품명) or manufacturer (업체명). At least one of
+        the two is required; both given means both must match. Both filters are substring matches,
+        so `홍삼` matches every product whose name contains 홍삼.
+
+        Without `detail`, each row carries only `report_no`, `product_name`, `company_name` and
+        `registered_date` and every other field is `null` — this is what the upstream list endpoint
+        returns and it is the cheapest way to page through matches.
+
+        With `detail=true`, each row is looked up individually and comes back with the full record
+        (appearance, intake method, precautions, functionality, specifications, shelf life, storage).
+        That costs one upstream lookup per row, so `page_size` is capped at 20 with `detail=true`.
+      operationId: searchSupplements
+      parameters:
+        - name: product_name
+          in: query
+          required: false
+          description: Product name (제품명). Substring match.
+          example: 홍삼
+          schema:
+            type: string
+            maxLength: 100
+        - name: company_name
+          in: query
+          required: false
+          description: Manufacturer / company name (업체명). Substring match.
+          example: 일동바이오사이언스
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10000
+            default: 1
+        - name: page_size
+          in: query
+          required: false
+          description: Rows per page (maximum 100; maximum 20 when detail=true).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: detail
+          in: query
+          required: false
+          description: Return the full registered record for every match instead of the four list fields.
+          schema:
+            type: boolean
+            default: false
+        - name: include_raw
+          in: query
+          required: false
+          description: Include the unmodified upstream record under `raw`.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Matching products, newest-registered first as the registry returns them.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '422':
+          description: No filter given, invalid paging, or detail=true with page_size above 20.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The upstream MFDS API returned an error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: The upstream MFDS API timed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/kr/supplements/{report_no}:
+    get:
+      tags:
+        - supplements
+      summary: Verify one product report number (품목제조관리번호)
+      description: |
+        Exact-match lookup of one product manufacturing report number, returning the full registered
+        record plus `verified: true`. A report number that is not in the registry returns 404 with
+        `report_not_found`, which is what you want when the question is "is this product actually
+        registered in Korea?".
+
+        Report numbers look like `20140017002183` or `20040015100230`; the path accepts digits,
+        letters, dot, underscore and hyphen, up to 40 characters.
+      operationId: verifySupplement
+      parameters:
+        - name: report_no
+          in: path
+          required: true
+          description: Product manufacturing report number (품목제조관리번호).
+          example: '20140017002183'
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 40
+            pattern: '^[0-9A-Za-z._-]+$'
+        - name: include_raw
+          in: query
+          required: false
+          description: Include the unmodified upstream record under `raw`.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The registered record for this report number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyResponse'
+        '404':
+          description: No product in the registry has this report number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The report number is malformed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The upstream MFDS API returned an error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: The upstream MFDS API timed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /health:
+    get:
+      tags:
+        - meta
+      summary: Liveness check
+      operationId: health
+      responses:
+        '200':
+          description: Service is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+components:
+  schemas:
+    Supplement:
+      type: object
+      description: |
+        One registered Korean health functional food product. The list endpoint returns only the
+        first four fields; the rest are `null` unless detail=true or the record came from the
+        single-record endpoint.
+      properties:
+        report_no:
+          type: string
+          nullable: true
+          description: Product manufacturing report number (품목제조관리번호).
+          example: '20140017002183'
+        product_name:
+          type: string
+          nullable: true
+          description: Product name (제품명), Korean as registered.
+          example: 11종 혼합유산균
+        company_name:
+          type: string
+          nullable: true
+          description: Manufacturer / company name (업체명).
+          example: 일동바이오사이언스(주)
+        registered_date:
+          type: string
+          nullable: true
+          description: Registration date as returned upstream (등록일), the 8-digit form YYYYMMDD.
+          example: '20201027'
+        appearance:
+          type: string
+          nullable: true
+          description: Appearance / form (성상).
+        intake_method:
+          type: string
+          nullable: true
+          description: Intake method and amount (섭취방법·섭취량).
+        intake_precautions:
+          type: string
+          nullable: true
+          description: Intake precautions (섭취 시 주의사항).
+        functionality:
+          type: string
+          nullable: true
+          description: Main functionality claim (주된 기능성), Korean as registered.
+        standards_and_specifications:
+          type: string
+          nullable: true
+          description: Standards and specifications, including ingredient requirements (기준 및 규격).
+        shelf_life:
+          type: string
+          nullable: true
+          description: Distribution / expiry period (유통기한).
+        storage_method:
+          type: string
+          nullable: true
+          description: Storage method and preservation conditions (보존 및 유통기한).
+        raw:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Unmodified upstream record. Only populated when include_raw=true.
+    SearchResponse:
+      type: object
+      required:
+        - total_count
+        - page
+        - page_size
+        - items
+      properties:
+        total_count:
+          type: integer
+          description: Total matches in the registry for this filter.
+          example: 3335
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 10
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supplement'
+    VerifyResponse:
+      type: object
+      required:
+        - verified
+        - report_no
+        - product
+      properties:
+        verified:
+          type: boolean
+          description: True when an exact report number match exists in the registry.
+          example: true
+        report_no:
+          type: string
+          example: '20140017002183'
+        product:
+          $ref: '#/components/schemas/Supplement'
+    HealthResponse:
+      type: object
+      required:
+        - version
+      properties:
+        status:
+          type: string
+          example: ok
+        version:
+          type: string
+          example: 1.0.0
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              example: report_not_found
+            message:
+              type: string
+              example: No product found for report number 99999999999999.
+            details:
+              type: array
+              nullable: true
+              items:
+                type: object
+                additionalProperties: true
