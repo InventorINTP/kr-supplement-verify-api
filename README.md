@@ -4,6 +4,10 @@ English JSON wrapper (FastAPI) around the Korean MFDS **Health Functional Food I
 OpenAPI (data.go.kr dataset **15056760**, `https://apis.data.go.kr/1471000/HtfsInfoService03`).
 **46,807 registered products** as of 2026-12-12.
 
+## MCP · n8n copy-paste examples
+
+- [examples/mcp-n8n.md](examples/mcp-n8n.md) — curl for search and verify, the MCP routes that work today (n8n MCP Server Trigger wrapper; Claude Desktop / Cursor `mcpServers` JSON), n8n HTTP Request settings, and the importable workflow [`examples/n8n/supplement-search-watch.json`](examples/n8n/supplement-search-watch.json).
+
 ## Endpoints
 
 | Method | Path | Purpose |

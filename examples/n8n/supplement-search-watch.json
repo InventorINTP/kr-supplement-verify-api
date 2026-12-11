@@ -1,0 +1,138 @@
+{
+  "name": "Korea supplement registry — daily watch (RapidAPI)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "f5c4a6e7-0001-4e01-9001-000000000041",
+      "name": "Every day at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://korea-supplement-verify-api1.p.rapidapi.com/v1/kr/supplements/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "company_name",
+              "value": "종근당"
+            },
+            {
+              "name": "page_size",
+              "value": "20"
+            },
+            {
+              "name": "detail",
+              "value": "true"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-rapidapi-key",
+              "value": "YOUR_RAPIDAPI_KEY"
+            },
+            {
+              "name": "x-rapidapi-host",
+              "value": "korea-supplement-verify-api1.p.rapidapi.com"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "f5c4a6e7-0002-4e02-9002-000000000042",
+      "name": "Supplement search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nif (!res || !Array.isArray(res.items)) {\n  return [{ json: { count: 0, error: res } }];\n}\nconst rows = res.items.map(function (p) {\n  return {\n    report_no: p.report_no,\n    product: p.product_name,\n    company: p.company_name,\n    registered: p.registered_date,\n    functionality: p.functionality\n  };\n});\nconst lines = rows.slice(0, 10).map(function (r) {\n  return '• ' + r.product + ' (' + r.report_no + ') — ' + (r.functionality || '기능성 문구 없음');\n});\nreturn [{ json: {\n  company: '종근당',\n  total_count: res.total_count || rows.length,\n  fetched: rows.length,\n  page_size_cap: 20,\n  lines: lines.join('\\n'),\n  rows: rows\n} }];\n"
+      },
+      "id": "f5c4a6e7-0003-4e03-9003-000000000043",
+      "name": "Summarise the label text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0123456789",
+          "mode": "list"
+        },
+        "text": "=건기식 등록 현황 — {{ $json.company }} ({{ $json.total_count }}건 중 {{ $json.fetched }}건 확인)\n{{ $json.lines }}"
+      },
+      "id": "f5c4a6e7-0004-4e04-9004-000000000044",
+      "name": "Slack (pick credential + channel)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [720, 0],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Every day at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Supplement search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supplement search": {
+      "main": [
+        [
+          {
+            "node": "Summarise the label text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise the label text": {
+      "main": [
+        [
+          {
+            "node": "Slack (pick credential + channel)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "description": "Daily look at one company's registered health-functional-food products, with functionality claims. Replace YOUR_RAPIDAPI_KEY, change company_name, then enable Slack."
+  }
+}
