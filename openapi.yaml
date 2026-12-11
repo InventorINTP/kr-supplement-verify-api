@@ -1,0 +1,376 @@
+openapi: 3.1.0
+info:
+  title: KR Supplement Verify API
+  description: English JSON wrapper around the Korean MFDS (식품의약품안전처) Health Functional Food OpenAPI (data.go.kr
+    dataset 15056760, 46,807 registered products). Look up and verify Korean dietary supplement product
+    reports by report number, product name or company name. Search filters are substring matches upstream;
+    report-number verification is an exact match. Text values (product names, claims, precautions) are
+    returned as registered in Korean.
+  version: 1.0.0
+paths:
+  /health:
+    get:
+      tags:
+      - meta
+      summary: Liveness check
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+      security: []
+  /v1/kr/supplements/search:
+    get:
+      tags:
+      - supplements
+      summary: Search Korean health functional food reports
+      operationId: search_supplements_v1_kr_supplements_search_get
+      parameters:
+      - name: product_name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: Product name (제품명), partially matched by the upstream API.
+          title: Product Name
+        description: Product name (제품명), partially matched by the upstream API.
+      - name: company_name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: Company name (업체명), partially matched by the upstream API.
+          title: Company Name
+        description: Company name (업체명), partially matched by the upstream API.
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+          title: Page Size
+      - name: detail
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Return the full record (appearance, intake, functionality, specifications, ...)
+            for each match instead of the four list fields. Costs one upstream lookup per row, so page_size
+            is limited to 20 when detail=true.
+          default: false
+          title: Detail
+        description: Return the full record (appearance, intake, functionality, specifications, ...) for
+          each match instead of the four list fields. Costs one upstream lookup per row, so page_size
+          is limited to 20 when detail=true.
+      - name: include_raw
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include the unmodified upstream record under `raw`.
+          default: false
+          title: Include Raw
+        description: Include the unmodified upstream record under `raw`.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '401':
+          description: Missing or invalid gateway secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid request parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Upstream MFDS API error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Server is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: Upstream MFDS API timed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/kr/supplements/{report_no}:
+    get:
+      tags:
+      - supplements
+      summary: Verify a product report number (품목제조관리번호), exact match
+      operationId: verify_supplement_v1_kr_supplements__report_no__get
+      parameters:
+      - name: report_no
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[0-9A-Za-z._-]+$
+          title: Report No
+      - name: include_raw
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include the unmodified upstream record under `raw`.
+          default: false
+          title: Include Raw
+        description: Include the unmodified upstream record under `raw`.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyResponse'
+        '401':
+          description: Missing or invalid gateway secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid request parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Upstream MFDS API error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Server is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: Upstream MFDS API timed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No exact report number match.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    ErrorBody:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        details:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+          - type: 'null'
+          title: Details
+      type: object
+      required:
+      - code
+      - message
+      title: ErrorBody
+    ErrorResponse:
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+      type: object
+      required:
+      - error
+      title: ErrorResponse
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+          default: ok
+        version:
+          type: string
+          title: Version
+      type: object
+      required:
+      - version
+      title: HealthResponse
+    SearchResponse:
+      properties:
+        total_count:
+          type: integer
+          title: Total Count
+          description: Total matches reported by the upstream API.
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+        items:
+          items:
+            $ref: '#/components/schemas/Supplement'
+          type: array
+          title: Items
+      type: object
+      required:
+      - total_count
+      - page
+      - page_size
+      - items
+      title: SearchResponse
+    Supplement:
+      properties:
+        report_no:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Report No
+          description: Product manufacturing report number (품목제조관리번호).
+        product_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Name
+          description: Product name (제품명), Korean as registered.
+        company_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Company Name
+          description: Manufacturer / company name (업체명).
+        registered_date:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Registered Date
+          description: Registration date as returned upstream (등록일), the 8-digit form YYYYMMDD.
+        appearance:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Appearance
+          description: Appearance / form (성상). Null in list-only rows.
+        intake_method:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Intake Method
+          description: Intake method and amount (섭취방법·섭취량). Null in list-only rows.
+        intake_precautions:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Intake Precautions
+          description: Intake precautions (섭취시 주의사항). Null in list-only rows.
+        functionality:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Functionality
+          description: Main functionality claim (주된 기능성). Null in list-only rows.
+        standards_and_specifications:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Standards And Specifications
+          description: Standards and specifications, including ingredient requirements (기준 및 규격). Null
+            in list-only rows.
+        shelf_life:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Shelf Life
+          description: Distribution / expiry period (유통기한). Null in list-only rows.
+        storage_method:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Storage Method
+          description: Storage method / preservation period (보존 및 유통기한). Null in list-only rows.
+        raw:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Raw
+          description: Unmodified upstream record. Only populated when include_raw=true.
+      type: object
+      title: Supplement
+      description: 'One Korean health functional food product report, with English field names.
+
+
+        The upstream list operation (`getHtfsList01`) returns only `report_no`, `product_name`,
+
+        `company_name` and `registered_date`; every other field is `null` in a search row unless
+
+        the request asked for `detail=true` or the record came from `/v1/kr/supplements/{report_no}`.'
+    VerifyResponse:
+      properties:
+        verified:
+          type: boolean
+          title: Verified
+          description: True when an exact report number match exists upstream.
+        report_no:
+          type: string
+          title: Report No
+        product:
+          $ref: '#/components/schemas/Supplement'
+      type: object
+      required:
+      - verified
+      - report_no
+      - product
+      title: VerifyResponse
+  securitySchemes:
+    RapidAPIProxySecret:
+      type: apiKey
+      in: header
+      name: X-RapidAPI-Proxy-Secret
+security:
+- RapidAPIProxySecret: []

@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: kr-supplement-verify-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Singapore is the closest Render region to Korea. Whether data.go.kr accepts requests
+    # from this region could not be verified; test after the first deploy.
+    region: singapore
+    # "starter" avoids free-tier cold starts, which would hurt RapidAPI response times.
+    plan: starter
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Secrets: values are entered in the Render dashboard, never committed.
+      - key: DATA_GO_KR_SERVICE_KEY
+        sync: false
+      - key: RAPIDAPI_PROXY_SECRET
+        sync: false
+      - key: UPSTREAM_TIMEOUT_SECONDS
+        value: "10"
