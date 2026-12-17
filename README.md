@@ -1,4 +1,45 @@
-# kr-supplement-verify-api
+# Korea Supplement Verify API (kr-supplement-verify-api)
+
+[![RapidAPI — free tier 100 requests/month](https://img.shields.io/badge/RapidAPI-Try%20free%20%C2%B7%20100%20req%2Fmo-0072FF?logo=rapid&logoColor=white)](https://rapidapi.com/inventorintp/api/korea-supplement-verify-api1)
+
+**▶ Try it on RapidAPI — free tier 100 requests/month, hosted and key-managed by RapidAPI:** <https://rapidapi.com/inventorintp/api/korea-supplement-verify-api1>
+
+### 30-second quickstart (RapidAPI — no deploy)
+
+Subscribe to the free BASIC plan on [RapidAPI](https://rapidapi.com/inventorintp/api/korea-supplement-verify-api1), copy your `x-rapidapi-key`, then run:
+
+```bash
+curl -s "https://korea-supplement-verify-api1.p.rapidapi.com/v1/kr/supplements/search?product_name=%ED%99%8D%EC%82%BC&page_size=2&detail=true" \
+  -H "x-rapidapi-host: korea-supplement-verify-api1.p.rapidapi.com" \
+  -H "x-rapidapi-key: YOUR_RAPIDAPI_KEY"
+```
+
+```python
+import requests
+
+response = requests.get(
+    "https://korea-supplement-verify-api1.p.rapidapi.com/v1/kr/supplements/search",
+    headers={
+        "x-rapidapi-host": "korea-supplement-verify-api1.p.rapidapi.com",
+        "x-rapidapi-key": "YOUR_RAPIDAPI_KEY",
+    },
+    params={"product_name": "홍삼", "page_size": 2, "detail": "true"},
+    timeout=60,
+)
+print(response.json()["total_count"])   # every red-ginseng product: 3,335 rows (2026-12-12)
+# → 3,335
+```
+
+**Plans**
+
+| Plan | Price | Requests / month |
+|---|---|---|
+| BASIC | $0 | 100 |
+| PRO | $19 | 1,000 |
+| ULTRA | $79 | 10,000 |
+
+Quotas are enforced per month with no overage fee: a request beyond the quota is refused until the next period. The free-tier backend runs on a Render instance that may sleep when idle, so the first call after a quiet period can take ~15–30 s; later calls are fast.
+
 
 English JSON wrapper (FastAPI) around the Korean MFDS **Health Functional Food Information**
 OpenAPI (data.go.kr dataset **15056760**, `https://apis.data.go.kr/1471000/HtfsInfoService03`).
@@ -83,3 +124,20 @@ Test fixtures under `tests/fixtures/` are verbatim key-free responses captured f
 (`tests/test_live_response_shape.py` locks the shape above).
 
 This service returns registry data only. It is not medical advice and does not certify a product's safety.
+
+---
+
+## More regulatory APIs from ClearLabel Labs
+
+| API | What it screens | RapidAPI |
+|---|---|---|
+| **Regulatory Data API** | Korea MFDS cosmetics + food recalls / inspection failures / enforcement, openFDA aesthetic devices, SEC EDGAR — REST + MCP | [Try free](https://rapidapi.com/inventorintp/api/regulatory-data-api) |
+| **Global Cosmetic Compliance API** | Cosmetic ingredients across US, EU CosIng and Korea MFDS Notice 2026-19 | [Try free](https://rapidapi.com/inventorintp/api/global-cosmetic-compliance-api) |
+| **Global Supplement Compliance API** | Supplement ingredients and disease claims (US FDA / EU / Korea) | [Try free](https://rapidapi.com/inventorintp/api/global-supplement-compliance-api) |
+| **FDA MedSpa Device Warning API** | 510(k) clearances, MAUDE adverse events, recalls, warning letters | [Try free](https://rapidapi.com/inventorintp/api/fda-medspa-device-warning-api) |
+| **US Healthcare HIPAA FTC Guard** | HIPAA PHI and FTC 16 CFR 465 pre-publication check for review replies and promotions | [Try free](https://rapidapi.com/inventorintp/api/us-healthcare-hipaa-ftc-guard) |
+| **Global Sanctions KYB Bridge** | OFAC SDN, EU list, GLEIF LEI, Korea NTS/FSC registry | [Try free](https://rapidapi.com/inventorintp/api/global-sanctions-kyb-bridge) |
+| **Korea Supplement Verify API** | 46,807 MFDS health-functional-food products | [Try free](https://rapidapi.com/inventorintp/api/korea-supplement-verify-api1) |
+| **Korea Business Verify API** | NTS business registration status, single + batch (100) | [Try free](https://rapidapi.com/inventorintp/api/korea-business-verify-api) |
+
+All are free to try (100 requests / month) and live on RapidAPI.
